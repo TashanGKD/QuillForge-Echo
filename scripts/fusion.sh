@@ -21,7 +21,8 @@ PYTHON=$(pick_python)
 QUILLFORGE_PROJECTS="${QUILLFORGE_PROJECTS:-harness.projects.echo}"
 export QUILLFORGE_PROJECTS
 # 仓库根也要进 PYTHONPATH，harness.projects.echo 才可导入
-export PYTHONPATH="$ROOT/engine/quillforge/src:$ROOT"
+SEP=$(py_path_sep)
+export PYTHONPATH="$ROOT/engine/quillforge/src${SEP}$ROOT"
 
 HOST="${SERVER_HOST:-127.0.0.1}"
 PORT="${SERVER_PORT:-8050}"

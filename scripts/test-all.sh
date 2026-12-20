@@ -1,5 +1,5 @@
 #!/bin/sh
-# 一键跑全部测试套件。
+# 一键跑全部测试与门禁套件（保留子命令真实退出码，避免管道吞掉失败）。
 #
 #   sh scripts/test-all.sh
 #
@@ -19,34 +19,95 @@ else
   NODE=""
 fi
 
+TMP_LOG=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/quillforge-test-all-$$.log")
+trap 'rm -f "$TMP_LOG"' EXIT
+
 FAIL=0
 section() { printf '\n════════ %s ════════\n' "$1"; }
 
-section "1/5 引擎 pytest（engine/quillforge/tests）"
-(cd "$ROOT/engine" && "$PYTHON" -m pytest quillforge/tests -q -m "not live" 2>&1 | tail -3) || FAIL=1
+# run_step <mode> <cmd...>
+# mode: tail3 | tail6 | node_summary | all
+run_step() {
+  mode="$1"
+  shift
+  if "$@" >"$TMP_LOG" 2>&1; then
+    rc=0
+  else
+    rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] exit code=$rc"
+    FAIL=1
+    return 1
+  fi
+  case "$mode" in
+    tail3) tail -n 3 "$TMP_LOG" ;;
+    tail6) tail -n 6 "$TMP_LOG" ;;
+    node_summary) grep -E "^(ℹ|#) (tests|pass|fail)|^✖ " "$TMP_LOG" || tail -n 5 "$TMP_LOG" ;;
+    all) cat "$TMP_LOG" ;;
+  esac
+  return 0
+}
 
-section "2/5 接入层 pytest（harness/projects/echo/tests）"
+section "0/6 仓库架构与边界门禁（scripts/check_architecture.py）"
+run_step all "$PYTHON" "$ROOT/scripts/check_architecture.py" || true
+
+section "1/6 引擎 pytest（engine/quillforge/tests）"
+(cd "$ROOT/engine" && "$PYTHON" -m pytest quillforge/tests -q -m "not live") >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+if [ "$rc" -ne 0 ]; then
+  cat "$TMP_LOG"
+  echo "  [FAIL] exit code=$rc"
+  FAIL=1
+else
+  tail -n 3 "$TMP_LOG"
+fi
+
+section "2/6 接入层 pytest（harness/projects/echo/tests）"
 if [ -n "$PYTHON" ]; then
-  (cd "$ROOT" && "$PYTHON" -m pytest harness/projects/echo/tests -q 2>&1 | tail -3) || FAIL=1
+  (cd "$ROOT" && "$PYTHON" -m pytest harness/projects/echo/tests -q) >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] exit code=$rc"
+    FAIL=1
+  else
+    tail -n 3 "$TMP_LOG"
+  fi
 else
   echo "  SKIP 未找到 python"
 fi
 
-section "3/5 接入层 JS 测试（harness/projects/echo/tests_js）"
+section "3/6 接入层 JS 测试（harness/projects/echo/tests_js）"
 if [ -n "$NODE" ]; then
-  (cd "$ROOT" && "$NODE" --test harness/projects/echo/tests_js/*.cjs 2>&1 | grep -E "^ℹ (tests|pass|fail)") || FAIL=1
+  (cd "$ROOT" && "$NODE" --test harness/projects/echo/tests_js/*.cjs) >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] exit code=$rc"
+    FAIL=1
+  else
+    grep -E "^(ℹ|#) (tests|pass|fail)" "$TMP_LOG" || tail -n 5 "$TMP_LOG"
+  fi
 else
   echo "  SKIP 未找到 node"
 fi
 
-section "4/5 ECHO 仓库级测试（projects/echo/tests）"
+section "4/6 ECHO 仓库级测试与策略检查（projects/echo）"
 if [ -n "$NODE" ]; then
-  (cd "$ROOT/projects/echo" && "$NODE" --test tests/*.test.mjs 2>&1 | grep -E "^ℹ (tests|pass|fail)|^✖ ") || FAIL=1
+  (cd "$ROOT/projects/echo" && "$NODE" --test tests/*.test.mjs) >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] exit code=$rc"
+    FAIL=1
+  else
+    grep -E "^(ℹ|#) (tests|pass|fail)" "$TMP_LOG" || tail -n 5 "$TMP_LOG"
+  fi
+  (cd "$ROOT/projects/echo" && "$NODE" scripts/check-repository.mjs) || FAIL=1
+  (cd "$ROOT/projects/echo" && "$NODE" scripts/check-content-manifest.mjs) || FAIL=1
 else
   echo "  SKIP 未找到 node"
 fi
 
-section "5/5 ECHO app 级测试（projects/echo/apps/echo/scripts）"
+section "5/6 ECHO app 级与 narrative-core 测试"
 if [ -z "$NODE" ]; then
   echo "  SKIP 未找到 node"
 elif [ ! -d "$ROOT/projects/echo/apps/echo/node_modules" ]; then
@@ -65,11 +126,26 @@ else
     echo "  通过 $pass / 失败 $fail"
     [ "$fail" -eq 0 ] || exit 1
   ) || FAIL=1
+  (cd "$ROOT/projects/echo" && "$NODE" scripts/test-narrative.mjs) >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] narrative-core exit code=$rc"
+    FAIL=1
+  else
+    grep -E "^(ℹ|#) (tests|pass|fail)" "$TMP_LOG" || tail -n 5 "$TMP_LOG"
+  fi
 fi
 
-printf '\n════════ 跨模块集成冒烟 ════════\n'
+section "6/6 跨模块集成冒烟"
 if [ -n "$NODE" ]; then
-  (cd "$ROOT" && "$NODE" scripts/integration-smoke.mjs 2>&1 | tail -6) || FAIL=1
+  (cd "$ROOT" && "$NODE" scripts/integration-smoke.mjs) >"$TMP_LOG" 2>&1 && rc=0 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$TMP_LOG"
+    echo "  [FAIL] exit code=$rc"
+    FAIL=1
+  else
+    tail -n 6 "$TMP_LOG"
+  fi
   rm -rf "$ROOT/var-smoke"
 else
   echo "  SKIP 未找到 node"

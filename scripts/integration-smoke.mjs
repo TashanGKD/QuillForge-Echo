@@ -8,8 +8,8 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,10 +18,22 @@ const echoRoot = join(root, 'projects', 'echo');
 const bridgePath = join(root, 'harness', 'projects', 'echo', 'static', 'echo-embed-bridge.js');
 
 const ENGINE_PORT = Number(process.env.SMOKE_ENGINE_PORT ?? 8150);
-// 两个阶段用不同端口：SIGTERM 后端口不会立刻释放，复用同一端口会让后一个
+// 两个阶段用不同端口：退出后端口不会立刻释放，复用同一端口会让后一个
 // 实例绑定失败退出，而探测请求打到还没死透的前一个实例上，得到假结果。
 const FUSION_PORT = ENGINE_PORT + 1;
 const ECHO_PORT = Number(process.env.SMOKE_ECHO_PORT ?? 5188);
+
+const SKIP_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'dist-server',
+  '.run',
+  '__pycache__',
+  '.pytest_cache',
+  '.ruff_cache',
+  '.venv',
+]);
 
 let passed = 0;
 const skipped = [];
@@ -37,6 +49,30 @@ function skip(name, reason) {
   console.log(`  SKIP ${name} — ${reason}`);
 }
 
+function findMatchingFiles(baseDir, pattern, { extensions = null } = {}) {
+  const hits = [];
+  function visit(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        visit(fullPath);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      if (extensions && !extensions.some((ext) => entry.name.endsWith(ext))) continue;
+      const buf = readFileSync(fullPath);
+      if (buf.includes(0)) continue;
+      const text = buf.toString('utf8');
+      if (pattern.test(text)) {
+        hits.push(fullPath.slice(baseDir.length + 1).replaceAll('\\', '/'));
+      }
+    }
+  }
+  visit(baseDir);
+  return hits;
+}
+
 async function waitForHttp(url, attempts = 60, intervalMs = 1000) {
   for (let i = 0; i < attempts; i += 1) {
     try {
@@ -50,10 +86,19 @@ async function waitForHttp(url, attempts = 60, intervalMs = 1000) {
   throw new Error(`等待超时: ${url}`);
 }
 
+function resolveVenvPython() {
+  const candidates = [
+    join(root, '.venv', 'Scripts', 'python.exe'),
+    join(root, '.venv', 'bin', 'python'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 function pickPython() {
-  const venv = join(root, '.venv', 'bin', 'python');
-  if (existsSync(venv)) return venv;
-  return 'python3';
+  return resolveVenvPython() ?? (process.platform === 'win32' ? 'python' : 'python3');
 }
 
 // ECHO 由引擎异步拉起，冷启动需要十几秒；出现终态（ready/failed/disabled）即返回
@@ -97,15 +142,8 @@ check('嵌入消息契约两侧一致', () => {
 });
 
 check('echo 侧不含任何 quillforge 字样', () => {
-  let hit = '';
-  try {
-    hit = execFileSync('grep', ['-rIl', '-i', 'quillforge', '.',
-      '--exclude-dir=node_modules', '--exclude-dir=.git'],
-      { cwd: echoRoot, encoding: 'utf8' });
-  } catch {
-    hit = ''; // grep 无匹配时退出码非 0
-  }
-  assert.equal(hit.trim(), '', `仍有残留: ${hit.trim()}`);
+  const hits = findMatchingFiles(echoRoot, /quillforge/i);
+  assert.equal(hits.join('\n'), '', `仍有残留: ${hits.join(', ')}`);
 });
 
 check('引擎注册表默认为空（未接入项目时行为与上游一致）', () => {
@@ -115,26 +153,37 @@ check('引擎注册表默认为空（未接入项目时行为与上游一致）'
 });
 
 check('引擎核心不含 ECHO 专有逻辑', () => {
-  let hit = '';
-  try {
-    hit = execFileSync('grep', ['-rIl', '-iE', 'echo_host|echo_launcher|minigame_generator|debate_generator|echo_beats', '.'],
-      { cwd: engineSrc, encoding: 'utf8' });
-  } catch {
-    hit = '';
-  }
-  assert.equal(hit.trim(), '', `引擎核心出现 ECHO 专有引用: ${hit.trim()}`);
+  const hits = findMatchingFiles(
+    engineSrc,
+    /\b(?:echo_host|echo_launcher|minigame_generator|debate_generator|echo_beats)\b/i,
+    { extensions: ['.py'] },
+  );
+  assert.equal(hits.join('\n'), '', `引擎核心出现 ECHO 专有引用: ${hits.join(', ')}`);
 });
 
 // ── 2. 引擎独立模式 ──────────────────────────────────────
 
 console.log('\n[2/3] 引擎独立模式');
 
+const venvPython = resolveVenvPython();
 const python = pickPython();
 const children = [];
 
 function stopAll() {
   for (const child of children.splice(0)) {
-    try { child.kill('SIGTERM'); } catch { /* 已退出 */ }
+    try {
+      if (process.platform === 'win32' && child.pid) {
+        try {
+          execFileSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore' });
+        } catch {
+          child.kill();
+        }
+      } else {
+        child.kill('SIGTERM');
+      }
+    } catch {
+      /* 已退出 */
+    }
   }
 }
 
@@ -148,8 +197,8 @@ async function waitForExit(child, timeoutMs = 15000) {
 process.on('exit', stopAll);
 process.on('SIGINT', () => { stopAll(); process.exit(130); });
 
-if (!existsSync(join(root, '.venv'))) {
-  skip('引擎启动', '未找到 .venv，先执行 python3.11 -m venv .venv 并安装 engine/requirements.txt');
+if (!venvPython) {
+  skip('引擎启动', '未找到 .venv，先执行 python -m venv .venv 并安装 engine/requirements.txt');
 } else {
   const solo = spawn(python, ['src/server.py', '--host', '127.0.0.1', '--port', String(ENGINE_PORT)], {
     cwd: join(root, 'engine', 'quillforge'),
@@ -158,6 +207,7 @@ if (!existsSync(join(root, '.venv'))) {
       PYTHONPATH: engineSrc,
       QUILLFORGE_PROJECTS: '',
       QUILLFORGE_VAR_DIR: join(root, 'var-smoke'),
+      IMAGE_REMOVE_BG: 'false',
       PYTHONUTF8: '1',
     },
     stdio: 'ignore',
@@ -198,19 +248,20 @@ if (!existsSync(join(root, '.venv'))) {
 
 console.log('\n[3/3] 融合模式');
 
-if (!existsSync(join(root, '.venv'))) {
+if (!venvPython) {
   skip('融合模式', '未找到 .venv');
 } else {
   const fusion = spawn(python, ['src/server.py', '--host', '127.0.0.1', '--port', String(FUSION_PORT)], {
     cwd: join(root, 'engine', 'quillforge'),
     env: {
       ...process.env,
-      PYTHONPATH: `${engineSrc}:${root}`,
+      PYTHONPATH: [engineSrc, root].join(delimiter),
       QUILLFORGE_PROJECTS: 'harness.projects.echo',
       QUILLFORGE_VAR_DIR: join(root, 'var-smoke'),
       ECHO_HOME: echoRoot,
       ECHO_PORT: String(ECHO_PORT),
       ECHO_AUTOSTART: existsSync(join(echoRoot, 'apps/echo/node_modules')) ? 'true' : 'false',
+      IMAGE_REMOVE_BG: 'false',
       PYTHONUTF8: '1',
     },
     stdio: 'ignore',
@@ -245,24 +296,36 @@ if (!existsSync(join(root, '.venv'))) {
     passed += 1;
     console.log(`  ok   节拍注册表解析成功（${Object.keys(beats.packs).length} 包 / ${beats.beats.length} 节拍）`);
 
+    const echoAutostart = existsSync(join(echoRoot, 'apps/echo/node_modules'));
     // ECHO 由引擎在启动事件里异步拉起，tsx + vite 冷启动需要十几秒，
-    // 这里轮询等待而不是查一次就判定
-    const status = await waitForEchoStatus(`http://127.0.0.1:${FUSION_PORT}/api/echo/status`);
-    if (status.enabled && status.state === 'ready') {
-      const runtime = await (await fetch(`http://127.0.0.1:${status.port}/echo-runtime-config.js`)).text();
-      assert.match(runtime, /__ECHO_RUNTIME__/u);
-      assert.ok(runtime.includes(String(FUSION_PORT)), '注入的引擎端口不正确');
-      passed += 1;
-      console.log(`  ok   ECHO 已拉起（${status.url}）且收到注入的引擎地址`);
+    // 这里轮询等待而不是查一次就判定；未安装 ECHO 依赖时直接跳过避免空等 120 秒。
+    if (!echoAutostart) {
+      skip('ECHO 拉起与地址注入', '未安装 projects/echo/apps/echo/node_modules（ECHO_AUTOSTART=false）');
     } else {
-      skip('ECHO 拉起与地址注入', `state=${status.state} ${status.error ?? ''}`);
+      const status = await waitForEchoStatus(`http://127.0.0.1:${FUSION_PORT}/api/echo/status`);
+      if (status.enabled && status.state === 'ready') {
+        const runtime = await (await fetch(`http://127.0.0.1:${status.port}/echo-runtime-config.js`)).text();
+        assert.match(runtime, /__ECHO_RUNTIME__/u);
+        assert.ok(runtime.includes(String(FUSION_PORT)), '注入的引擎端口不正确');
+        passed += 1;
+        console.log(`  ok   ECHO 已拉起（${status.url}）且收到注入的引擎地址`);
+      } else {
+        skip('ECHO 拉起与地址注入', `state=${status.state} ${status.error ?? ''}`);
+      }
     }
   } catch (error) {
     console.error(`  FAIL 融合模式: ${error.message}`);
     process.exitCode = 1;
   } finally {
     stopAll();
+    await waitForExit(fusion);
   }
+}
+
+try {
+  rmSync(join(root, 'var-smoke'), { recursive: true, force: true });
+} catch {
+  /* 忽略临时目录清理失败 */
 }
 
 console.log(`\n通过 ${passed} 项，跳过 ${skipped.length} 项`);

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 公共环境准备。被 engine.sh / fusion.sh  sourced，不单独执行。
+# 公共环境准备。被 engine.sh / fusion.sh / test-all.sh sourced，不单独执行。
 #
 # 引擎的 config_manager 只从 engine/.env 与 engine/quillforge/.env 读取配置，
 # 而融合部署的配置集中在仓库根 .env，所以这里把根 .env 导出到环境变量——
@@ -25,11 +25,23 @@ load_root_env() {
 pick_python() {
   if [ -x "$ROOT/.venv/bin/python" ]; then
     echo "$ROOT/.venv/bin/python"
+  elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then
+    echo "$ROOT/.venv/Scripts/python.exe"
   elif command -v python3.11 >/dev/null 2>&1; then
     echo python3.11
-  else
+  elif command -v python3 >/dev/null 2>&1; then
     echo python3
+  else
+    echo python
   fi
+}
+
+# 在 Windows (Git Bash / MSYS / Cygwin) 下使用原生 Python 时 PYTHONPATH 分隔符为 ';'
+py_path_sep() {
+  case "$(uname -s 2>/dev/null || echo unknown)" in
+    MINGW*|MSYS*|CYGWIN*) echo ";" ;;
+    *) echo ":" ;;
+  esac
 }
 
 # 必须在 load_root_env 之后调用：根 .env 里的空值不应盖掉这里的默认值
