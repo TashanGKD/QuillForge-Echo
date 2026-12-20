@@ -117,7 +117,7 @@ jobs:
       - name: Run narrative-core tests and typecheck
         run: |
           node scripts/test-narrative.mjs
-          pnpm --dir packages/narrative-core run typecheck
+          ./apps/echo/node_modules/.bin/tsc -p packages/narrative-core/tsconfig.json --noEmit
 
   integration-smoke:
     name: Cross-Module Integration Smoke
