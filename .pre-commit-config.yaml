@@ -1,0 +1,47 @@
+# 仓库根 pre-commit 质量门禁
+# 安装: pip install pre-commit && pre-commit install
+# 运行: pre-commit run --all-files
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: '\.bat$'
+      - id: check-added-large-files
+        args: [--maxkb=25000]
+
+  - repo: local
+    hooks:
+      - id: repo-architecture-check
+        name: 仓库架构与边界门禁
+        entry: python scripts/check_architecture.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ruff-check
+        name: Ruff 静态检查
+        entry: ruff check engine harness scripts
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: echo-repo-policy
+        name: ECHO 仓库策略检查
+        entry: node projects/echo/scripts/check-repository.mjs
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: echo-content-manifest
+        name: ECHO 内容清单检查
+        entry: node projects/echo/scripts/check-content-manifest.mjs
+        language: system
+        pass_filenames: false
+        always_run: true

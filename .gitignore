@@ -8,13 +8,25 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+coverage/
+htmlcov/
 .venv/
 venv/
 *.egg-info/
 
+# IDE 与编辑器
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
 # Node
 node_modules/
 dist/
+dist-server/
 .turbo/
 *.tsbuildinfo
 
@@ -26,6 +38,7 @@ dist/
 # 运行期产物
 var/
 var-smoke/
+.run/
 uploads/
 generated_images/
 generated_audio/

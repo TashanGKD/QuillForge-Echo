@@ -205,11 +205,12 @@ class MetricsObserver(HarnessObserver):
 
     def on_stage_start(self, stage_number: int, stage_name: str) -> None:
         self._stage_start = time.time()
+        self._current_name = stage_name
 
     def on_stage_complete(self, stage_number: int, result: Any) -> None:
         elapsed = int((time.time() - self._stage_start) * 1000)
         self.metrics["stages"][stage_number] = {
-            "name": stage_name if hasattr(self, '_current_name') else f"stage_{stage_number}",
+            "name": getattr(self, "_current_name", f"stage_{stage_number}"),
             "elapsed_ms": elapsed,
         }
 

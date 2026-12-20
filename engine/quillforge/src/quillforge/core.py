@@ -21,7 +21,10 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
-from typing import Optional, Generator
+from typing import TYPE_CHECKING, Optional, Generator
+
+if TYPE_CHECKING:
+    from extra_context import ExtraContext
 
 _SRC_DIR = str(Path(__file__).resolve().parent.parent)
 if _SRC_DIR not in sys.path:

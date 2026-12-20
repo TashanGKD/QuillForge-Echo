@@ -3,3 +3,6 @@ testpaths = ["quillforge/tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+markers = [
+  "live: tests that call real external LLM, image, or TTS APIs (excluded by default)",
+]

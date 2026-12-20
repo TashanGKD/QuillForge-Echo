@@ -1,0 +1,7 @@
+# QuillForge 开发与测试依赖清单
+# 安装: pip install -r engine/requirements-dev.txt
+
+-r requirements.txt
+pytest>=8.0.0,<9.0.0
+ruff>=0.8.0
+pre-commit>=3.7.0

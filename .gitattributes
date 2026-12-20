@@ -1,0 +1,36 @@
+# 默认按文本自动识别换行（避免对上游既有 CRLF .ts 文件产生无关全量 diff）
+* text=auto
+
+# 显式指定脚本与源码为 LF
+*.sh text eol=lf
+*.py text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+Makefile text eol=lf
+
+# Windows 批处理保留 CRLF
+*.bat text eol=crlf
+
+# 二进制素材
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp4 binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
