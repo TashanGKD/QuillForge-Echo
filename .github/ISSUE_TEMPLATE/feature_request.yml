@@ -1,0 +1,36 @@
+name: 功能建议（Feature Request）
+description: 提出新能力、新项目接入或工程化改进建议。
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 归属范围
+      options:
+        - engine（通用引擎能力）
+        - harness（新项目接入 / 既有接入增强）
+        - projects/echo（游戏体验与界面）
+        - 工程化与 CI
+        - 文档
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 问题背景与动机
+      description: 希望解决什么问题，或带来什么改进。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 描述期望的行为、接口或改动范围（请保持引擎与具体项目解耦）。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或补充说明
+    validations:
+      required: false

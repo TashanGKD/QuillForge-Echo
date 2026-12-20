@@ -1,0 +1,67 @@
+name: 问题反馈（Bug Report）
+description: 报告运行错误、测试失败、界面异常或跨模块接入问题。
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 提交前请先确认问题未在 `docs/README.md` 与 `AGENTS.md` 的「已知的坑」中记录，并请勿粘贴任何真实 API Key 或 `.env` 内容。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及模块
+      options:
+        - engine（叙事引擎）
+        - harness（接入层）
+        - projects/echo（ECHO 游戏本体）
+        - scripts / CI（编排脚本与工作流）
+        - 文档与治理
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 运行模式
+      options:
+        - 引擎独立模式（scripts/engine.sh）
+        - ECHO 独立模式（scripts/echo.sh）
+        - 融合模式（scripts/fusion.sh）
+        - 测试 / CI
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 请说明预期行为与实际行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 执行命令 ...
+        2. 访问地址 ...
+        3. 观察到报错 ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      placeholder: |
+        - 操作系统：
+        - Python 版本：
+        - Node / pnpm 版本：
+        - 提交 SHA：
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志
+      description: 粘贴关键错误堆栈（请先移除 Key、Token 与本地敏感路径）。
+      render: text
+    validations:
+      required: false
