@@ -1,6 +1,6 @@
 # scripts
 
-仓库的本地编排脚本。全部用 POSIX `sh` 编写，在仓库根目录执行。
+仓库的本地编排、门禁与跨平台验证脚本。在仓库根目录执行。
 
 ## 命令
 
@@ -9,11 +9,14 @@
 | `sh scripts/engine.sh` | 只启动引擎，`QUILLFORGE_PROJECTS` 置空 | http://127.0.0.1:8050/ |
 | `sh scripts/echo.sh` | 只启动 ECHO，不接入引擎 | http://127.0.0.1:5000/ |
 | `sh scripts/fusion.sh` | 融合模式，引擎在后台拉起 ECHO | 引擎 8050 / ECHO 5173 |
-| `sh scripts/test-all.sh` | 依次跑五套测试与跨模块冒烟 | 终端输出 |
-| `node scripts/integration-smoke.mjs` | 只跑跨模块冒烟 | 终端输出 |
+| `python scripts/check_architecture.py` | 全仓架构与边界门禁（6 项检查） | 终端输出 |
+| `node scripts/test-all.mjs` | 跨平台一键运行全部门禁、测试与冒烟 | 终端输出 |
+| `sh scripts/test-all.sh` | POSIX shell 一键运行全部门禁、测试与冒烟（保留真实退出码） | 终端输出 |
+| `node scripts/integration-smoke.mjs` | 只跑跨模块冒烟（跨平台，无外部 `grep` 依赖） | 终端输出 |
 
 `echo.sh` 要求 `pnpm`；`test-all.sh` 会优先使用 PATH 里的 `node`，找不到时尝试
-`~/.local/node24/bin/node`。缺少依赖的测试段报 `SKIP`，不会伪装成通过。
+`~/.local/node24/bin/node`。`test-all.mjs` 可直接在 Windows PowerShell、macOS 与
+Linux 下运行。缺少依赖的测试段报 `SKIP`，不会伪装成通过。
 
 ## 配置文件
 
@@ -50,7 +53,7 @@ cp projects/echo/.env.example projects/echo/.env
 `_common.sh` 被其余脚本 `source`，做三件事：
 
 1. 定位仓库根并加载根 `.env`。
-2. 选择 Python：优先 `.venv/bin/python`，其次 `python3.11`，最后 `python3`。
+2. 选择 Python：优先 `.venv/bin/python` 或 `.venv/Scripts/python.exe`，其次 `python3.11`、`python3` 与 `python`，并提供 `py_path_sep` 兼容 POSIX 与 Windows 的 `PYTHONPATH` 分隔符。
 3. 在加载 `.env` 之后设置默认值。`QUILLFORGE_VAR_DIR` 若为空则指向 `var/`。
 
 默认值必须放在 `load_root_env` 之后，否则根 `.env` 里的空赋值会盖掉默认值。

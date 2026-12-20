@@ -126,24 +126,37 @@ sh scripts/fusion.sh   # 融合：引擎 8050，ECHO 5173
 ## 验证
 
 ```bash
-sh scripts/test-all.sh
+node scripts/test-all.mjs   # 跨平台一键全量（Windows / macOS / Linux）
+sh scripts/test-all.sh      # POSIX shell 一键全量
+make test                   # Makefile 快捷入口
+```
+
+常用单项检查：
+
+```bash
+python scripts/check_architecture.py   # 全仓架构与边界门禁
+ruff check engine harness scripts      # Python 静态检查
 ```
 
 | 套件 | 内容 | 数量 |
 | --- | --- | --- |
-| 引擎 pytest | 流水线、验证器、生图、TTS、注册表、路由 | 380 |
+| 架构与边界门禁 | 引擎约束、双向隔离、换行、密钥模板、跟踪文件检查 | 6 |
+| 引擎 pytest | 流水线、验证器、生图、TTS、注册表、路由（非 live） | 378 passed / 2 skipped |
 | 接入层 pytest | 节拍、生成器、路由、启动器、上下文接地 | 90 |
 | 接入层 JS | 嵌入桥接、入口状态机、契约一致性 | 18 |
-| ECHO 仓库级 | 仓库结构、内容清单、公共文档 | 9 |
+| ECHO 仓库级 | 仓库结构、内容清单、公共文档、策略检查 | 9 + 2 |
 | ECHO app 级 | 存档、任务、系统菜单、VR、对白接线 | 15 |
 | 跨模块冒烟 | 静态契约、引擎独立模式、融合模式 | 11 |
 
-合计 512 项测试与 11 项冒烟检查。冒烟在依赖缺失时明确报 SKIP，不伪装通过。
+根级 CI 工作流位于 [.github/workflows/ci.yml](.github/workflows/ci.yml)，会在推送到 `main` 和发起 PR 时自动运行上述门禁与构建校验。冒烟在依赖缺失时明确报 SKIP，不伪装通过。
 
 ## 文档
 
 - [AGENTS.md](AGENTS.md)：给 AI / 新维护者的仓库工作指南，先读这一份。
 - [docs/README.md](docs/README.md)：文档索引与截图目录。
+- [CONTRIBUTING.md](CONTRIBUTING.md)：开发环境、提交流程、边界约束与新增项目指引。
+- [SECURITY.md](SECURITY.md)：安全漏洞报告与密钥管理约定。
+- [CHANGELOG.md](CHANGELOG.md)：版本与工程化变更日志。
 - [scripts/README.md](scripts/README.md)：独立、融合运行与测试脚本。
 - [engine/README.md](engine/README.md)：引擎架构、运行参数与接口。
 - [engine/AGENTS.md](engine/AGENTS.md)：引擎内部约定、校验与故障排除。
@@ -153,6 +166,6 @@ sh scripts/test-all.sh
 
 ## 来源与授权
 
-`engine/` 基于 QuillForge 上游 `675c63a`；`projects/echo/` 基于 gewuzaojing-echo 上游 `e1ce5b9`。融合部分由本仓库维护。
+当前维护仓库为 `TashanGKD/QuillForge-Echo`，完整保留上游 `TongJX614/QuillForge-Echo`（基线 `93cdb02`）提交历史。`engine/` 基于 QuillForge 上游 `675c63a`；`projects/echo/` 基于 gewuzaojing-echo 上游 `e1ce5b9`。
 
-程序代码沿用各自上游许可。剧情、世界书、角色、美术、音频与视频等内容采用 CC BY-NC-SA 4.0，具体边界见 [projects/echo/NOTICE.md](projects/echo/NOTICE.md) 与 [projects/echo/content-manifest.json](projects/echo/content-manifest.json)。
+程序代码采用 MIT 协议（见 [LICENSE](LICENSE)）；剧情、世界书、角色、美术、音频与视频等内容采用 CC BY-NC-SA 4.0，具体边界与来源见 [NOTICE.md](NOTICE.md)、[projects/echo/NOTICE.md](projects/echo/NOTICE.md) 与 [projects/echo/content-manifest.json](projects/echo/content-manifest.json)。

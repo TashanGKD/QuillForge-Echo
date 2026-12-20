@@ -128,23 +128,34 @@ sh scripts/fusion.sh   # 融合          引擎 8050 / ECHO 5173
 一键全量：
 
 ```bash
-sh scripts/test-all.sh
+node scripts/test-all.mjs   # 跨平台（Windows PowerShell / macOS / Linux）
+sh scripts/test-all.sh      # POSIX shell（已修复管道吞失败问题）
+make test                   # Makefile 快捷入口
 ```
 
 分段：
 
 ```bash
-cd engine && ../.venv/bin/python -m pytest quillforge/tests -q -m "not live"   # 380
-.venv/bin/python -m pytest harness/projects/echo/tests -q                     # 90
-node --test harness/projects/echo/tests_js/*.cjs                              # 18
-cd projects/echo && node --test tests/*.test.mjs                              # 9
+.venv/bin/python scripts/check_architecture.py                               # 6 项门禁
+.venv/bin/ruff check engine harness scripts                                  # E9/F63/F7/F82
+cd engine && ../.venv/bin/python -m pytest quillforge/tests -q -m "not live" # 378 passed, 2 skipped
+.venv/bin/python -m pytest harness/projects/echo/tests -q                    # 90
+node --test harness/projects/echo/tests_js/*.cjs                             # 18
+cd projects/echo && node --test tests/*.test.mjs && node scripts/check-repository.mjs && node scripts/check-content-manifest.mjs
 cd projects/echo/apps/echo && for t in scripts/test-*.ts; do node --import tsx "$t"; done   # 15
-node scripts/integration-smoke.mjs                                            # 11
+node scripts/integration-smoke.mjs                                           # 11
 ```
 
-本机 `node` 可能不在默认 PATH，常见位置是 `~/.local/node24/bin/node`。跑测试时
-先把它加入 PATH，或直接使用完整路径。`pnpm` 可能缺失；缺依赖时融合仍然能起引擎，
-但 ECHO 会被报告为 `state=failed`，日志在 `projects/echo/.run/echo.log`。
+Windows PowerShell 下将 `.venv/bin/python` 替换为 `.venv\Scripts\python.exe`，`engine/requirements-dev.txt` 统一管理测试、`ruff` 与 `pre-commit` 依赖。本机 `node` 可能不在默认 PATH，常见位置是 `~/.local/node24/bin/node`。`pnpm` 可能缺失；缺依赖时融合仍然能起引擎，但 ECHO 会被报告为 `state=failed`，日志在 `projects/echo/.run/echo.log`。
+
+## 工程配置与 CI
+
+- `.github/workflows/ci.yml`：根级 5 任务 CI（`governance`、`python-tests`、`harness-js`、`echo-workspace`、`integration-smoke`），无密钥依赖。
+- `pyproject.toml` / `engine/pyproject.toml`：统一 `pytest` 标记与 `ruff` 规则（`E9`、`F63`、`F7`、`F82`）。
+- `engine/requirements.txt`：`openai>=2.45.0,<3.0.0`（避免 `openai 3.x` 的 `httpx2` 不兼容）。
+- `engine/requirements-dev.txt`：开发与测试依赖（固定 `pytest>=8.0.0,<9.0.0`、`ruff`、`pre-commit`）。
+- `.editorconfig` / `.gitattributes` / `.pre-commit-config.yaml` / `Makefile`：编码、换行、本地提交钩子与快捷目标。
+- `scripts/check_architecture.py`：全仓架构与边界门禁（引擎约束、双向隔离、LF 换行、模板密钥、跟踪文件保护）。
 
 ## 文档地图
 
@@ -152,6 +163,10 @@ node scripts/integration-smoke.mjs                                            # 
 | --- | --- |
 | [README.md](README.md) | 对外介绍、截图、快速开始 |
 | [docs/README.md](docs/README.md) | 文档索引与截图目录 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献流程、边界自检、新增项目指引 |
+| [SECURITY.md](SECURITY.md) | 安全报告与密钥保护约定 |
+| [CHANGELOG.md](CHANGELOG.md) | 工程化与基线变更日志 |
+| [LICENSE](LICENSE) / [NOTICE.md](NOTICE.md) | 授权范围与上游来源 |
 | [engine/README.md](engine/README.md) | 引擎运行、架构、配置 |
 | [engine/AGENTS.md](engine/AGENTS.md) | 引擎内部编码约定与故障排除 |
 | [harness/README.md](harness/README.md) | 接入层结构、挂载点、边界 |

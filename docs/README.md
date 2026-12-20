@@ -9,7 +9,11 @@
 | --- | --- | --- |
 | [../README.md](../README.md) | 外部读者、评审、合作方 | 项目介绍、真实截图、功能、架构、快速开始 |
 | [../AGENTS.md](../AGENTS.md) | AI 助手、新维护者 | 心智模型、目录职责、数据流、硬边界、验证命令、已知坑 |
-| [../scripts/README.md](../scripts/README.md) | 本地运行者 | 编排脚本与环境变量说明 |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献者 | 环境初始化、提交规范、边界自检与新增项目流程 |
+| [../SECURITY.md](../SECURITY.md) | 安全研究人员、维护者 | 漏洞私密报告路径与密钥/运行期安全约定 |
+| [../CHANGELOG.md](../CHANGELOG.md) | 维护者、用户 | 工程化改进与上游基线变更记录 |
+| [../NOTICE.md](../NOTICE.md) | 外部读者、合规评审 | 上游来源、提交基准与 MIT / CC BY-NC-SA 4.0 分离授权说明 |
+| [../scripts/README.md](../scripts/README.md) | 本地运行者 | 编排脚本、门禁脚本与环境变量说明 |
 
 ## 引擎
 
